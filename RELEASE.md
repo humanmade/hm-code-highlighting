@@ -4,43 +4,22 @@ This document describes the automated release process for the HM Code Highlighti
 
 ## Overview
 
-The plugin uses GitHub Actions to automate version management, testing, and release asset creation:
+The plugin uses GitHub Actions for testing, pull request previews and releases. Nothing is built on a branch: previews and releases are both built by a workflow run.
 
-- **PR Preview**: Every pull request gets an interactive "Try it in Playground" button for easy testing
-- **Automated Testing**: Playwright tests run on every push using WordPress Playground
-- **Continuous Build**: Built assets are pushed to the `release` branch on every main branch update
-- **Release Automation**: A manually run workflow versions the plugin, tags it once and publishes a GitHub release with the plugin ZIP
+- **PR Preview**: every pull request gets a "Preview in Playground" button.
+- **Automated Testing**: Playwright tests run on every push using WordPress Playground.
+- **Release Automation**: a workflow you run by hand versions the plugin, tags it once and publishes a GitHub release with the plugin ZIP.
 
 ## PR Preview Workflow
 
-The plugin uses a simple branch-based PR preview system:
+Previews use [action-wp-playground-pr-preview](https://github.com/WordPress/action-wp-playground-pr-preview) and two workflows.
 
-### How It Works
+1. **PR Playground Preview Build** runs on each pull request with a read-only token. It replaces `__VERSION__` with `pr-<number>-<short SHA>`, builds the plugin, and makes `hm-code-highlighting.zip`. It also writes a blueprint from `blueprint.json`, with PHP 8.3, the latest WordPress and a step that installs the ZIP. Both are saved as a run artifact.
+2. **PR Playground Preview Publish** is triggered when the build run completes. It uploads the ZIP to the shared `ci-artifacts` pre-release and adds the Playground button to the pull request description. It keeps the ZIPs from the last two commits of each pull request and deletes older ones.
 
-1. **Build to Branch**:
-   - When a PR is opened or updated, the workflow runs
-   - Replaces `__VERSION__` with "Pull Request #123 - PR Title" (example)
-   - Installs dependencies and builds the plugin
-   - Pushes built files to a branch named `pr-{number}-built`
-   - Similar to how the main `build-and-release` workflow works
+The button opens Playground on a sample post with highlighted Code blocks.
 
-2. **Generate Preview**:
-   - Creates a Playground blueprint that installs the plugin from GitHub
-   - Uses the branch ZIP URL: `github.com/{owner}/{repo}/archive/refs/heads/pr-{number}-built.zip`
-   - Adds a "Try it in Playground" button to the PR description
-
-3. **Testing**:
-   - Reviewers click the button to test changes in their browser
-   - No local setup required
-   - Uses the latest WordPress with PHP 8.3
-   - Starts on a sample post with highlighted Code blocks, from `blueprint.json`
-   - Plugin is installed directly from the built branch
-
-### Branch Cleanup
-
-PR branches (`pr-{number}-built`) are automatically updated with each push to the PR. When the PR is closed (merged or not), the cleanup workflow automatically deletes the preview branch to keep the repository clean.
-
-This approach is simpler than artifact-based previews and leverages GitHub's native branch archive feature.
+GitHub runs `workflow_run` workflows from the default branch, so a change to the publish workflow only takes effect once it is on `main`. Splitting the work in two keeps the write token away from pull request code, so pull requests from forks get a preview too. Their built ZIP becomes public on the `ci-artifacts` pre-release.
 
 ## Release Workflow
 
@@ -48,7 +27,7 @@ Releases come from the `release.yml` workflow, which you run by hand from the Ac
 
 1. Checks the version format, and stops if that version is already released.
 2. Checks out `main` and writes the version into the `Version:` line of `hm-code-highlighting.php`.
-3. Builds the plugin and creates `hm-code-highlighting-1.3.2.zip`.
+3. Builds the plugin and creates `hm-code-highlighting.zip`.
 4. Commits the versioned plugin file and the `build/` directory on a commit off `main`, and tags that commit as `1.3.2`.
 5. Publishes a GitHub release for the tag, with generated release notes and the ZIP attached.
 
@@ -56,18 +35,15 @@ Releases come from the `release.yml` workflow, which you run by hand from the Ac
 
 Tags are never moved, deleted or force-pushed. Packagist rejects a tag that changes after it is published, so each version is tagged exactly once.
 
+The ZIP has the same name in every release, so `https://github.com/humanmade/hm-code-highlighting/releases/latest/download/hm-code-highlighting.zip` always gets the newest stable release. The Playground link in the README uses it. Pre-releases are not "latest", and neither is the `ci-artifacts` pre-release.
+
 ## Prerequisites
 
-Before creating a release:
+Before creating a release, make sure `main` is ready:
 
-1. **Ensure `main` branch is ready**
-   - All changes merged and reviewed
-   - Tests passing on `main` (Playwright tests run automatically on every PR and push)
-   - PR preview button tested by reviewers
-
-2. **Check the release branch**
-   - The `build-and-release.yml` workflow pushes built assets to the `release` branch on every push to `main`
-   - This is separate from tagged releases, which carry their own `build/` directory
+- All changes are merged and reviewed.
+- Tests pass on `main`. The Playwright tests run on every pull request and push.
+- Reviewers have tried the pull request preview.
 
 ## Creating a Release
 

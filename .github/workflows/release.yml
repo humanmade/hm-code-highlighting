@@ -103,10 +103,10 @@ jobs:
               if: env.RESUME != '1'
               run: npm run build
 
+            # The ZIP name has no version so the README can link to
+            # releases/latest/download/hm-code-highlighting.zip.
             - name: Build plugin zip
-              run: |
-                  npm run plugin-zip
-                  mv hm-code-highlighting.zip "hm-code-highlighting-$TAG.zip"
+              run: npm run plugin-zip
 
             # The release commit is reachable only from the tag; main keeps the
             # placeholder. build/ is gitignored on main, but Composer installs the
@@ -144,7 +144,7 @@ jobs:
                   if [[ -n "$prev" ]]; then
                     flags+=(--notes-start-tag "$prev")
                   fi
-                  gh release create "$TAG" "hm-code-highlighting-$TAG.zip" \
+                  gh release create "$TAG" hm-code-highlighting.zip \
                     --repo "$GITHUB_REPOSITORY" \
                     --verify-tag \
                     --title "$TAG" \
