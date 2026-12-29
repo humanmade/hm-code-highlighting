@@ -1,6 +1,7 @@
 /**
  * Keeps a block's live highlights up to date.
  */
+import { useSelect } from '@wordpress/data';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import {
 	clearBlockHighlights,
@@ -22,6 +23,19 @@ export function useCodeHighlights( { clientId, content, language } ) {
 	const [ detected, setDetected ] = useState( '' );
 	const [ reloads, setReloads ] = useState( 0 );
 	const drawnIn = useRef( null );
+
+	// Reordering moves DOM nodes, which collapses their ranges. Any block in the
+	// parent can be the one that moves, so every sibling redraws when the order changes.
+	const siblingOrder = useSelect(
+		( select ) => {
+			const { getBlockOrder, getBlockRootClientId } =
+				select( 'core/block-editor' );
+			return getBlockOrder( getBlockRootClientId( clientId ) ).join(
+				','
+			);
+		},
+		[ clientId ]
+	);
 
 	useEffect( () => {
 		const frame = document.querySelector( 'iframe[name="editor-canvas"]' );
@@ -53,7 +67,7 @@ export function useCodeHighlights( { clientId, content, language } ) {
 		} );
 
 		return () => window.cancelAnimationFrame( frameId );
-	}, [ clientId, content, language, reloads ] );
+	}, [ clientId, content, language, reloads, siblingOrder ] );
 
 	useEffect( () => {
 		return () => {

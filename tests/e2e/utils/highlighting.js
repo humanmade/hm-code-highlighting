@@ -83,6 +83,39 @@ function highlightSize( editor, role ) {
 }
 
 /**
+ * Gets the text covered by each range in a Custom Highlight registered in the canvas.
+ *
+ * `perBlock` lists the range text inside each Code block in document order. A range that
+ * lost its text when its node moved is `collapsed` and sits outside every block.
+ *
+ * @param {import('@wordpress/e2e-test-utils-playwright').Editor} editor Editor utility.
+ * @param {string}                                                role   Token role.
+ * @return {Promise<{texts: string[], perBlock: string[][], collapsed: number}>} The range text.
+ */
+function highlightRanges( editor, role ) {
+	return editor.canvas.locator( 'body' ).evaluate( ( body, name ) => {
+		const doc = body.ownerDocument;
+		const ranges = [
+			...( doc.defaultView.CSS.highlights?.get( name ) ?? [] ),
+		];
+		const blocks = [
+			...doc.querySelectorAll( '[data-type="core/code"] code' ),
+		];
+		return {
+			texts: ranges.map( ( range ) => range.toString() ),
+			perBlock: blocks.map( ( block ) =>
+				ranges
+					.filter( ( range ) =>
+						block.contains( range.commonAncestorContainer )
+					)
+					.map( ( range ) => range.toString() )
+			),
+			collapsed: ranges.filter( ( range ) => range.collapsed ).length,
+		};
+	}, `hm-code-${ role }` );
+}
+
+/**
  * Gets the attributes of the selected block.
  *
  * @param {import('@playwright/test').Page} page Page to read from.
@@ -152,6 +185,7 @@ module.exports = {
 	chooseLanguage,
 	codeBlock,
 	codeTexts,
+	highlightRanges,
 	highlightSize,
 	openBlockSidebar,
 	openEditor,

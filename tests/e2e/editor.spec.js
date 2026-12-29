@@ -3,6 +3,7 @@ const {
 	PHP_SOURCE,
 	chooseLanguage,
 	codeBlock,
+	highlightRanges,
 	highlightSize,
 	openBlockSidebar,
 	openEditor,
@@ -40,11 +41,17 @@ test.describe( 'Editor', () => {
 		await page.keyboard.type( TYPED_PHP );
 
 		await expect
-			.poll( () => highlightSize( editor, 'keyword' ) )
-			.toBeGreaterThan( 0 );
+			.poll(
+				async () => ( await highlightRanges( editor, 'keyword' ) ).texts
+			)
+			.toEqual(
+				expect.arrayContaining( [ 'function', 'return', 'echo' ] )
+			);
 		await expect
-			.poll( () => highlightSize( editor, 'comment' ) )
-			.toBeGreaterThan( 0 );
+			.poll(
+				async () => ( await highlightRanges( editor, 'comment' ) ).texts
+			)
+			.toContain( '// Greet someone by name.' );
 
 		await chooseLanguage( page, 'PHP' );
 		await expect
@@ -117,8 +124,12 @@ test.describe( 'Editor', () => {
 			editor.canvas.locator( '.block-editor-warning' )
 		).toHaveCount( 0 );
 		await expect
-			.poll( () => highlightSize( editor, 'keyword' ) )
-			.toBeGreaterThan( 0 );
+			.poll(
+				async () => ( await highlightRanges( editor, 'keyword' ) ).texts
+			)
+			.toEqual(
+				expect.arrayContaining( [ 'function', 'return', 'echo' ] )
+			);
 	} );
 
 	test( 'removing highlighting returns a plain Code block', async ( {
@@ -136,8 +147,12 @@ test.describe( 'Editor', () => {
 			'Editor remove highlighting'
 		);
 		await expect
-			.poll( () => highlightSize( editor, 'keyword' ) )
-			.toBeGreaterThan( 0 );
+			.poll(
+				async () => ( await highlightRanges( editor, 'keyword' ) ).texts
+			)
+			.toEqual(
+				expect.arrayContaining( [ 'function', 'return', 'echo' ] )
+			);
 
 		await editor.canvas.locator( '[data-type="core/code"] code' ).click();
 		await openLanguageMenu( page );
@@ -158,6 +173,57 @@ test.describe( 'Editor', () => {
 		await expect(
 			editor.canvas.locator( '[data-type="core/code"]' )
 		).not.toHaveClass( /hm-code-scheme/ );
+	} );
+
+	test( 'keeps every highlight when a block is moved', async ( {
+		createPost,
+		editor,
+		page,
+	} ) => {
+		await openNewPost(
+			{ createPost, page },
+			[
+				codeBlock( PHP_SOURCE, { language: 'php' } ),
+				codeBlock( '<?php\nclass Box {\n\tpublic $size = 3;\n}', {
+					language: 'php',
+				} ),
+			].join( '\n\n' ),
+			'publish',
+			'Editor move block'
+		);
+		const first = editor.canvas
+			.locator( '[data-type="core/code"]' )
+			.first();
+
+		await expect
+			.poll(
+				async () =>
+					( await highlightRanges( editor, 'keyword' ) ).perBlock
+			)
+			.toEqual( [
+				expect.arrayContaining( [ 'function', 'return', 'echo' ] ),
+				expect.arrayContaining( [ 'class', 'public' ] ),
+			] );
+		const before = await highlightRanges( editor, 'keyword' );
+
+		await first.locator( 'code' ).click();
+		await page.mouse.move( 600, 300 );
+		await page.mouse.move( 640, 340 );
+		await page.getByRole( 'button', { name: 'Move down' } ).click();
+
+		await expect(
+			editor.canvas.locator( '[data-type="core/code"]' ).last()
+		).toContainText( 'function greet' );
+		await expect
+			.poll(
+				async () =>
+					( await highlightRanges( editor, 'keyword' ) ).perBlock
+			)
+			.toEqual( [ before.perBlock[ 1 ], before.perBlock[ 0 ] ] );
+		const after = await highlightRanges( editor, 'keyword' );
+		expect( after.collapsed ).toBe( 0 );
+		expect( after.texts ).toHaveLength( before.texts.length );
+		expect( after.texts.every( ( text ) => text.length > 0 ) ).toBe( true );
 	} );
 
 	test( 'falls back to a rendered preview when the Highlight API is missing', async ( {
