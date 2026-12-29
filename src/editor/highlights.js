@@ -150,20 +150,22 @@ function getRegistry( doc ) {
  * Checks that a block's ranges still cover its code element.
  *
  * A range collapses or moves outside the code element when React moves the code element or one
- * of its ancestors.
+ * of its ancestors. That affects every range at once, so only the first and last are checked.
  *
  * @param {{code: Element, ranges: Array<{range: Range}>}} entry A block entry from the registry.
- * @return {boolean} Whether every range is intact.
+ * @return {boolean} Whether the checked ranges are intact.
  */
 export function hasValidRanges( { code, ranges } ) {
 	return (
 		code.isConnected &&
-		ranges.every(
-			( { range } ) =>
-				! range.collapsed &&
-				code.contains( range.startContainer ) &&
-				code.contains( range.endContainer )
-		)
+		[ ranges[ 0 ], ranges.at( -1 ) ]
+			.filter( Boolean )
+			.every(
+				( { range } ) =>
+					! range.collapsed &&
+					code.contains( range.startContainer ) &&
+					code.contains( range.endContainer )
+			)
 	);
 }
 
