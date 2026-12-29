@@ -15,7 +15,7 @@ VIDEO_URL_PLACEHOLDER
 - **Highlighted code variation.** Add it from the inserter, or turn an existing Code block into one.
 - **Language dropdown and auto-detect.** Pick a language in the block toolbar, or let the plugin detect it.
 - **Live highlighting in the editor.** Code is coloured as you type, using the CSS Custom Highlight API. Browsers without that API show a coloured preview on blocks you are not editing.
-- **Colour schemes.** Choose Theme colours, Light, Dark or Match system for each block. Theme colours come from your theme.json palette and meet WCAG AA contrast (4.5:1).
+- **Colour schemes.** Choose Theme colours, Light, Dark or Match system for each block. Theme colours come from your theme.json palette, and a palette colour is only used when it has 4.5:1 contrast (WCAG AA) against the Code block background or gradient that theme.json sets.
 - **Loads only where it is used.** The stylesheet and script load on pages that have a highlighted block, and nowhere else.
 - **Keeps your text exact.** Highlighting wraps the text in spans and never changes it. Copy and paste give the original code, and links inside code stay in place.
 
@@ -52,7 +52,9 @@ Every colour is read from the first of these that is set:
 2. The theme.json setting `settings.custom.code.<scheme>.<key>`. Core prints it as `--wp--custom--code--<scheme>--<key>`.
 3. The plugin default. For `light` and `dark` this is a built-in colour. For `theme` it is a colour picked from your theme palette, or the built-in colour when nothing in the palette fits.
 
-The `theme` scheme has no `background` or `text` key. It takes the background and text colour from your theme's normal Code block styles, and the plugin picks token colours that are readable on that background. Set them in theme.json with `styles.blocks.core/code.color`, or in your theme's CSS for `.wp-block-code`.
+The `theme` scheme has no `background` or `text` key. It takes the background and text colour from your theme's normal Code block styles. The plugin measures the background or gradient that theme.json sets in `styles.blocks.core/code.color`, or else the site's `styles.color`. For a gradient it uses every colour stop, and it picks the light or dark colours by their average lightness. Palette colours are only used when they reach 4.5:1 against the background, or against every stop of the gradient.
+
+A background that is set only in your theme's CSS can't be measured. In that case set the `--hm-code-theme-<key>` variables, or use the Light or Dark scheme.
 
 ```json
 {

@@ -51,6 +51,38 @@ async function functionColour( page, index = 0 ) {
 	return token.evaluate( ( el ) => window.getComputedStyle( el ).color );
 }
 
+/**
+ * Gets the WCAG relative luminance of a computed `rgb()` colour.
+ *
+ * @param {number[]} rgb Red, green and blue from 0 to 255.
+ * @return {number} The luminance.
+ */
+function luminance( rgb ) {
+	const [ red, green, blue ] = rgb.map( ( channel ) => {
+		const value = channel / 255;
+		return value <= 0.03928
+			? value / 12.92
+			: ( ( value + 0.055 ) / 1.055 ) ** 2.4;
+	} );
+	return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+/**
+ * Gets the WCAG contrast ratio between two computed `rgb()` colours.
+ *
+ * @param {string} first  A computed colour.
+ * @param {string} second A computed colour.
+ * @return {number} The contrast ratio.
+ */
+function contrast( first, second ) {
+	const [ light, dark ] = [ first, second ]
+		.map( ( colour ) =>
+			luminance( colour.match( /\d+/g ).slice( 0, 3 ).map( Number ) )
+		)
+		.sort( ( a, b ) => b - a );
+	return ( light + 0.05 ) / ( dark + 0.05 );
+}
+
 test.describe( 'Colour overrides', () => {
 	let post;
 	let themePost;
@@ -134,6 +166,24 @@ test.describe( 'Colour overrides', () => {
 				expect( themed.image ).toContain( 'linear-gradient' );
 				expect( themed.image ).toContain( 'rgb(16, 32, 48)' );
 				expect( themed.text ).toBe( 'rgb(250, 250, 250)' );
+
+				const stops = themed.image.match( /rgb\(\d+, \d+, \d+\)/g );
+				expect( stops ).toHaveLength( 2 );
+				for ( const role of [ 'keyword', 'string', 'function' ] ) {
+					const colour = await page
+						.locator( 'pre.wp-block-code' )
+						.nth( 1 )
+						.locator( `.hm-code-${ role }` )
+						.first()
+						.evaluate(
+							( el ) => window.getComputedStyle( el ).color
+						);
+					for ( const stop of stops ) {
+						expect(
+							contrast( colour, stop )
+						).toBeGreaterThanOrEqual( 4.5 );
+					}
+				}
 			} else {
 				expect( themed.image ).toBe( 'none' );
 			}

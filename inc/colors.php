@@ -213,45 +213,141 @@ function resolve_color( string $value, array $palette ): string {
 }
 
 /**
- * Gets the background that code is shown on.
+ * Gets the gradient presets from the theme settings.
  *
- * Uses the theme's Code block background, then the site background, then white. A background that
- * is translucent or not a plain colour is skipped.
- *
- * @param array $palette Palette colours that references can resolve to.
- * @return int[] Red, green and blue from 0 to 255.
+ * @return array<int, array{slug: string, gradient: string}> Gradients with the theme's first.
  */
-function get_background( array $palette ): array {
-	foreach ( [ [ 'blocks', 'core/code', 'color', 'background' ], [ 'color', 'background' ] ] as $path ) {
-		$value = wp_get_global_styles( $path );
-		if ( is_string( $value ) && $value !== '' ) {
-			$rgb = parse_color( resolve_color( $value, $palette ) );
-			if ( $rgb !== null ) {
-				return $rgb;
+function get_gradients(): array {
+	$settings = wp_get_global_settings( [ 'color', 'gradients' ] );
+	if ( ! is_array( $settings ) ) {
+		return [];
+	}
+
+	if ( array_is_list( $settings ) ) {
+		$settings = [ 'theme' => $settings ];
+	}
+
+	$gradients = [];
+	foreach ( [ 'theme', 'custom', 'default' ] as $origin ) {
+		foreach ( $settings[ $origin ] ?? [] as $gradient ) {
+			if ( is_array( $gradient ) && is_string( $gradient['slug'] ?? null ) && is_string( $gradient['gradient'] ?? null ) ) {
+				$gradients[] = [
+					'slug' => $gradient['slug'],
+					'gradient' => $gradient['gradient'],
+				];
 			}
 		}
 	}
 
-	return [ 255, 255, 255 ];
+	return $gradients;
+}
+
+/**
+ * Replaces a reference to a gradient preset with the gradient itself.
+ *
+ * @param string $value     A CSS gradient or a `var(--wp--preset--gradient--slug)` or `var:preset|gradient|slug` reference.
+ * @param array  $gradients Gradient presets, as returned by get_gradients().
+ */
+function resolve_gradient( string $value, array $gradients ): string {
+	$value = trim( $value );
+
+	if ( ! preg_match( '/^var\(\s*--wp--preset--gradient--([a-z0-9-]+)\s*\)$/i', $value, $matches ) && ! preg_match( '/^var:preset\|gradient\|([a-z0-9-]+)$/i', $value, $matches ) ) {
+		return $value;
+	}
+
+	foreach ( $gradients as $gradient ) {
+		if ( get_css_slug( $gradient['slug'] ) === get_css_slug( $matches[1] ) ) {
+			return $gradient['gradient'];
+		}
+	}
+
+	return $value;
+}
+
+/**
+ * Gets the opaque colour stops of a gradient.
+ *
+ * Reads hex colours, rgb() and rgba() colours and references to palette colours. Other stops are
+ * left out.
+ *
+ * @param string $gradient A CSS gradient.
+ * @param array  $palette  Palette colours that references can resolve to.
+ * @return array<int, int[]> Red, green and blue from 0 to 255 for each stop.
+ */
+function get_gradient_stops( string $gradient, array $palette ): array {
+	preg_match_all( '/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|var\(\s*--wp--preset--color--[a-z0-9-]+\s*\)/i', $gradient, $matches );
+
+	$stops = [];
+	foreach ( $matches[0] as $value ) {
+		$rgb = parse_color( resolve_color( $value, $palette ) );
+		if ( $rgb !== null ) {
+			$stops[] = $rgb;
+		}
+	}
+
+	return $stops;
+}
+
+/**
+ * Gets the average relative luminance of some colours.
+ *
+ * @param array<int, int[]> $colors Red, green and blue from 0 to 255 for each colour.
+ */
+function get_mean_luminance( array $colors ): float {
+	return array_sum( array_map( __NAMESPACE__ . '\get_luminance', $colors ) ) / max( 1, count( $colors ) );
+}
+
+/**
+ * Gets the colours that code is shown on.
+ *
+ * Uses the theme's Code block gradient or background, then the site's. A gradient is measured by
+ * its colour stops and shows over a solid background, so it is read first. A background that is
+ * translucent or not a plain colour is skipped. Backgrounds set only in theme CSS can't be read.
+ *
+ * @param array $palette   Palette colours that references can resolve to.
+ * @param array $gradients Gradient presets that references can resolve to.
+ * @return array<int, int[]> One colour for a solid background, or one for each stop of a gradient, as red, green and blue from 0 to 255.
+ */
+function get_background( array $palette, array $gradients ): array {
+	foreach ( [ [ 'blocks', 'core/code', 'color' ], [ 'color' ] ] as $path ) {
+		$gradient = wp_get_global_styles( [ ...$path, 'gradient' ] );
+		if ( is_string( $gradient ) && $gradient !== '' ) {
+			$stops = get_gradient_stops( resolve_gradient( $gradient, $gradients ), $palette );
+			if ( $stops ) {
+				return $stops;
+			}
+		}
+
+		$value = wp_get_global_styles( [ ...$path, 'background' ] );
+		if ( is_string( $value ) && $value !== '' ) {
+			$rgb = parse_color( resolve_color( $value, $palette ) );
+			if ( $rgb !== null ) {
+				return [ $rgb ];
+			}
+		}
+	}
+
+	return [ [ 255, 255, 255 ] ];
 }
 
 /**
  * Picks theme palette colours that suit each role.
  *
  * Each role takes the unused palette colour closest in hue to the built-in colour, as long as the
- * colour is saturated, readable on the background and within 60 degrees of that hue.
+ * colour is saturated, reaches the minimum contrast against every background colour and is within
+ * 60 degrees of that hue. Built-in colours are kept as they are.
  *
- * @param array    $base       Built-in colours by role.
- * @param array    $palette    Theme palette colours with `slug` and `color`.
- * @param array    $background Background red, green and blue.
- * @param string[] $skip       Roles to leave on their built-in colour.
+ * @param array             $base        Built-in colours by role.
+ * @param array             $palette     Theme palette colours with `slug` and `color`.
+ * @param array<int, int[]> $backgrounds Background colours, as returned by get_background().
+ * @param string[]          $skip        Roles to leave on their built-in colour.
  * @return array<string, string> CSS values by role.
  */
-function pick_colors( array $base, array $palette, array $background, array $skip = [] ): array {
+function pick_colors( array $base, array $palette, array $backgrounds, array $skip = [] ): array {
 	$candidates = [];
 	foreach ( $palette as $entry ) {
 		$rgb = parse_color( $entry['color'] );
-		if ( $rgb === null || get_contrast( $rgb, $background ) < MIN_CONTRAST ) {
+		if ( $rgb === null || min( array_map( fn ( array $background ): float => get_contrast( $rgb, $background ), $backgrounds ) ) < MIN_CONTRAST ) {
 			continue;
 		}
 		[ $hue, $saturation ] = get_hsl( $rgb );
@@ -311,11 +407,11 @@ function get_theme_colors(): array {
 	if ( $colors === null ) {
 		$data = get_schemes();
 		$palettes = get_palettes();
-		$background = get_background( array_merge( ...array_values( $palettes ) ) );
-		$scheme = get_luminance( $background ) < DARK_LUMINANCE ? 'dark' : 'light';
+		$backgrounds = get_background( array_merge( ...array_values( $palettes ) ), get_gradients() );
+		$scheme = get_mean_luminance( $backgrounds ) < DARK_LUMINANCE ? 'dark' : 'light';
 		$base = $data['schemes'][ $scheme ]['colors'] ?? [];
 
-		$colors = $base ? pick_colors( $base, $palettes['theme'] ?? [], $background, get_overridden_roles() ) : [];
+		$colors = $base ? pick_colors( $base, $palettes['theme'] ?? [], $backgrounds, get_overridden_roles() ) : [];
 
 		/**
 		 * Filters the colours used by blocks that follow the theme.
