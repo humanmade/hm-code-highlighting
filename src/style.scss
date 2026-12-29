@@ -1,37 +1,69 @@
 @use "sass:map";
 @use "schemes";
 
-@mixin scheme-colors($scheme) {
-	--hm-code-background: #{map.get($scheme, background)};
-	--hm-code-text: #{map.get($scheme, text)};
+// Reads a value from the first of these that is set: a property in the
+// theme's CSS (--hm-code-<scheme>-<key>), theme.json
+// settings.custom.code.<scheme>.<key> (printed by core as
+// --wp--custom--code--<scheme>--<key>), or the default.
+@function layered($scheme, $key, $default: null) {
+	$own: --hm-code-#{$scheme}-#{$key};
+	$core: --wp--custom--code--#{$scheme}--#{$key};
 
-	@each $role in schemes.$roles {
-		--hm-code-#{$role}: #{map.get($scheme, $role)};
+	@if $default {
+		@return var(#{$own}, var(#{$core}, #{$default}));
 	}
+
+	@return var(#{$own}, var(#{$core}));
 }
 
-$light: map.get(schemes.$schemes, light);
-$dark: map.get(schemes.$schemes, dark);
+@mixin scheme-colors($scheme) {
+	$values: map.get(schemes.$schemes, $scheme);
+
+	--hm-code-background: #{layered($scheme, background, map.get($values, background))};
+	--hm-code-text: #{layered($scheme, text, map.get($values, text))};
+
+	@each $role in schemes.$roles {
+		--hm-code-#{$role}: #{layered($scheme, $role, map.get($values, $role))};
+	}
+}
 
 .hm-code-highlighting.hm-code-scheme-theme {
 	@each $role in schemes.$roles {
-		--hm-code-#{$role}: var(--wp--custom--code-highlighting--#{$role}, var(--hm-code-auto-#{$role}));
+		--hm-code-#{$role}: #{layered(theme, $role, var(--hm-code-auto-#{$role}))};
 	}
 }
 
+// The theme scheme leaves the Code block background and text colour to the
+// theme unless a background or text value is set. An unset value makes these
+// declarations invalid at computed-value time. That resolves to `none` for the
+// background image and to the inherited colour for the code element, so the
+// theme's own styles show through. The background is drawn as an image over the
+// theme's background colour, so use opaque colours for it.
+.hm-code-highlighting.hm-code-scheme-theme:not(.has-background) {
+	$fill: var(--hm-code-theme-fill);
+
+	--hm-code-theme-fill: #{layered(theme, background)};
+
+	background-image: linear-gradient(#{$fill}, #{$fill});
+}
+
+.hm-code-highlighting.hm-code-scheme-theme:not(.has-text-color) > code {
+	color: layered(theme, text);
+}
+
 .hm-code-highlighting.hm-code-scheme-light {
-	@include scheme-colors($light);
+	@include scheme-colors(light);
 }
 
 .hm-code-highlighting.hm-code-scheme-dark {
-	@include scheme-colors($dark);
+	@include scheme-colors(dark);
 }
 
 .hm-code-highlighting.hm-code-scheme-system {
-	@include scheme-colors($light);
+	@include scheme-colors(light);
 
 	@media (prefers-color-scheme: dark) {
-		@include scheme-colors($dark);
+		@include scheme-colors(dark);
 	}
 }
 

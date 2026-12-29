@@ -23,6 +23,8 @@ npm run playground:start   # WordPress Playground on port 9400, for the e2e test
 npm run test:e2e           # Playwright tests in tests/e2e/
 ```
 
+`npm run playground:start` also mounts `tests/e2e/fixtures/mu-plugins` as the site's must-use plugins. The fixture there adds theme.json colour overrides to a request that has `?hmch_theme_json=1`, for `tests/e2e/overrides.spec.js`. It sits under the export-ignored `tests/` directory and is outside the `files` list in `package.json`, so it never reaches the plugin zip.
+
 `npm run build` and `npm run start` first run `bin/generate-scss.js`, which writes the gitignored `src/_schemes.scss` from `src/schemes.json`. Run webpack through those npm scripts, not directly.
 
 ## Architecture
@@ -46,14 +48,16 @@ npm run test:e2e           # Playwright tests in tests/e2e/
 
 - `hm-code-highlighting.php` only requires the files in `inc/` and calls `bootstrap()`.
 - `inc/namespace.php`: registers the two attributes on `core/code`, filters `render_block_core/code` to add classes and `data-hm-language` with `WP_HTML_Tag_Processor`, registers the assets on `init`, and enqueues the front end stylesheet and script only when a highlighted block renders. Plain Code blocks are left alone and load nothing.
-- `inc/colors.php` (namespace `HM\Code_Highlighting\Colors`): works out the `--hm-code-auto-<role>` variables for the `theme` scheme. It reads the theme's Code block (or site) background, picks the built-in light or dark palette, then swaps in theme palette colours that are close in hue and readable on that background.
+- `inc/colors.php` (namespace `HM\Code_Highlighting\Colors`): works out the `--hm-code-auto-<role>` variables for the `theme` scheme. It reads the theme's Code block (or site) background, picks the built-in light or dark palette, then swaps in theme palette colours that are close in hue and readable on that background. Roles that theme.json sets under `settings.custom.code.theme` are not auto-picked.
 
 ### Colour schemes
 
 The `pre` gets `hm-code-highlighting hm-code-scheme-<scheme>`, and the scheme class defines `--hm-code-<role>` variables that the token classes use.
 
-- `theme`: each role uses `--wp--custom--code-highlighting--<role>` from theme.json (`settings.custom.codeHighlighting.<role>`) when set, and the computed `--hm-code-auto-<role>` otherwise.
-- `light`, `dark`, `system`: the built-in palettes, which also set the background and text colour unless the block has its own colours.
+- `theme`: each role uses the first value that is set. That is `--hm-code-theme-<role>` in the theme's CSS, then theme.json `settings.custom.code.theme.<role>` (core prints `--wp--custom--code--theme--<role>`), then the computed `--hm-code-auto-<role>`. Background and text are unset by default so the theme's Code block styles apply. When `background` or `text` is set the scheme paints a `background-image` over the theme's background colour and sets `color` on the `code` element. When it isn't set those declarations are invalid at computed-value time and fall back to `none` and the inherited colour. `revert-layer` can't do this because the theme's styles are unlayered.
+- `light`, `dark`, `system`: the built-in palettes, which also set the background and text colour unless the block has its own colours. Each of their values, including `background` and `text`, reads `--hm-code-<scheme>-<key>`, then theme.json `settings.custom.code.<scheme>.<key>`, then the built-in value. `system` uses the light values, and the dark values under `prefers-color-scheme: dark`.
+
+`src/style.scss` builds all of this from the generated map in `src/_schemes.scss`. The keys are every role plus `background` and `text`. `src/test/style.test.js` compiles it and checks the shape.
 
 Filters: `hm_code_highlighting_default_scheme` (the site default, `theme` unless changed) and `hm_code_highlighting_theme_colors` (the computed role colours).
 
