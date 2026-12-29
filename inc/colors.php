@@ -33,9 +33,9 @@ function get_schemes(): array {
 }
 
 /**
- * Converts a hex or rgb() colour to red, green and blue values.
+ * Converts an opaque hex or rgb() colour to red, green and blue values.
  *
- * Any alpha value is ignored. Other colour formats return null.
+ * Colours with an alpha below 1 and other colour formats return null.
  *
  * @param string $value A CSS colour.
  * @return int[]|null Red, green and blue from 0 to 255.
@@ -46,13 +46,23 @@ function parse_color( string $value ): ?array {
 	if ( preg_match( '/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i', $value, $matches ) ) {
 		$hex = $matches[1];
 		if ( strlen( $hex ) <= 4 ) {
-			$hex = preg_replace( '/(.)/', '$1$1', substr( $hex, 0, 3 ) );
+			$hex = preg_replace( '/(.)/', '$1$1', $hex );
+		}
+		if ( strlen( $hex ) === 8 && strtolower( substr( $hex, 6, 2 ) ) !== 'ff' ) {
+			return null;
 		}
 
 		return [ hexdec( substr( $hex, 0, 2 ) ), hexdec( substr( $hex, 2, 2 ) ), hexdec( substr( $hex, 4, 2 ) ) ];
 	}
 
-	if ( preg_match( '/^rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*(?:[,\/]\s*[\d.]+%?\s*)?\)$/i', $value, $matches ) ) {
+	if ( preg_match( '/^rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*(?:[,\/]\s*([\d.]+)(%?)\s*)?\)$/i', $value, $matches ) ) {
+		if ( isset( $matches[4] ) && $matches[4] !== '' ) {
+			$alpha = (float) $matches[4] / ( $matches[5] === '%' ? 100 : 1 );
+			if ( $alpha < 1 ) {
+				return null;
+			}
+		}
+
 		return [ min( 255, (int) $matches[1] ), min( 255, (int) $matches[2] ), min( 255, (int) $matches[3] ) ];
 	}
 
@@ -199,7 +209,8 @@ function resolve_color( string $value, array $palette ): string {
 /**
  * Gets the background that code is shown on.
  *
- * Uses the theme's Code block background, then the site background, then white.
+ * Uses the theme's Code block background, then the site background, then white. A background that
+ * is translucent or not a plain colour is skipped.
  *
  * @param array $palette Palette colours that references can resolve to.
  * @return int[] Red, green and blue from 0 to 255.
@@ -208,7 +219,10 @@ function get_background( array $palette ): array {
 	foreach ( [ [ 'blocks', 'core/code', 'color', 'background' ], [ 'color', 'background' ] ] as $path ) {
 		$value = wp_get_global_styles( $path );
 		if ( is_string( $value ) && $value !== '' ) {
-			return parse_color( resolve_color( $value, $palette ) ) ?? [ 255, 255, 255 ];
+			$rgb = parse_color( resolve_color( $value, $palette ) );
+			if ( $rgb !== null ) {
+				return $rgb;
+			}
 		}
 	}
 
