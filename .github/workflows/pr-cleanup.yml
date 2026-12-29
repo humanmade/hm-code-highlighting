@@ -9,6 +9,8 @@ permissions:
 
 jobs:
     cleanup:
+        # Fork PRs never get a preview branch, and their token can't delete one.
+        if: github.event.pull_request.head.repo.full_name == github.repository
         runs-on: ubuntu-latest
         steps:
             - name: Delete PR preview branch
