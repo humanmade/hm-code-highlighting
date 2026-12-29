@@ -36,7 +36,7 @@ Attach the videos to the pull request description. GitHub accepts `.webm`, `.mp4
 CI runs the e2e suite on every WordPress and PHP version in the matrix in `.github/workflows/playwright-tests.yml`. `blueprint.json` must not set `preferredVersions`, because a version there overrides the `--wp` and `--php` flags. To test a version locally, pass the same flags as CI:
 
 ```bash
-npx @wp-playground/cli server --blueprint=blueprint.json --wp=6.9 --php=8.2 --port=9400 --auto-mount
+npx @wp-playground/cli server --blueprint=blueprint.json --wp=6.9 --php=8.2 --port=9400 --auto-mount --mount=./tests/e2e/fixtures/mu-plugins:/wordpress/wp-content/mu-plugins
 ```
 
 Check which version is running before you trust a result. The RSS feed shows it in its generator tag: `curl -sL -b /dev/null 'http://127.0.0.1:9400/?feed=rss2' | grep generator`.

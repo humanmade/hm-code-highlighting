@@ -48,7 +48,8 @@ jobs:
                     --php=${{ matrix.php }} \
                     --wp=${{ matrix.wordpress }} \
                     --port=9400 \
-                    --auto-mount &
+                    --auto-mount \
+                    --mount=./tests/e2e/fixtures/mu-plugins:/wordpress/wp-content/mu-plugins &
                   echo "PLAYGROUND_PID=$!" >> $GITHUB_ENV
               env:
                   CI: true
