@@ -89,7 +89,7 @@ jobs:
               run: npm run test:e2e
               env:
                   CI: true
-                  WP_BASE_URL: http://localhost:9400
+                  WP_BASE_URL: http://127.0.0.1:9400
 
             - name: Stop WordPress Playground
               if: always()
@@ -98,12 +98,12 @@ jobs:
                     kill $PLAYGROUND_PID || true
                   fi
 
-            - name: Upload test results
+            - name: Upload Playwright report
               uses: actions/upload-artifact@v4
               if: always()
               with:
                   name: playwright-report-php${{ matrix.php }}-wp${{ matrix.wordpress }}
-                  path: test-results/
+                  path: playwright-report/
                   retention-days: 30
                   if-no-files-found: ignore
 
