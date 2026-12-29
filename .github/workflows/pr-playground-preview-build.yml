@@ -1,0 +1,36 @@
+name: PR Playground Preview Build
+
+# Builds the plugin ZIP and a Playground blueprint with read-only permissions.
+# PR Playground Preview Publish picks the bundle up once this run completes.
+
+on:
+    pull_request:
+        types:
+            - opened
+            - synchronize
+            - reopened
+
+jobs:
+    build:
+        permissions:
+            contents: read
+        uses: WordPress/action-wp-playground-pr-preview/.github/workflows/preview-build.yml@1b15093d61b5e98cdfeb31466f34ade495762cd7 # v4.0.0
+        with:
+            node-version: '24'
+            artifacts: hm-code-highlighting=hm-code-highlighting.zip
+            blueprint-from-build: preview-blueprint.json
+            build-command: |
+                set -euo pipefail
+                npm ci
+                sha='${{ github.event.pull_request.head.sha }}'
+                sed -i "s/__VERSION__/pr-${{ github.event.pull_request.number }}-${sha:0:7}/g" hm-code-highlighting.php
+                npm run build
+                npm run plugin-zip
+                jq '
+                  .preferredVersions = { php: "8.3", wp: "latest" }
+                  | .steps += [ {
+                      step: "installPlugin",
+                      pluginData: { resource: "url", url: "{{ARTIFACT_URL:hm-code-highlighting}}" },
+                      options: { activate: true }
+                    } ]
+                ' blueprint.json > preview-blueprint.json

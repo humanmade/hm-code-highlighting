@@ -1,0 +1,21 @@
+name: PR Playground Preview Publish
+
+# Runs from main after each PR Playground Preview Build run. It uploads the
+# ZIP to the shared ci-artifacts pre-release and adds the Playground button to
+# the PR description.
+
+on:
+    workflow_run:
+        workflows:
+            - PR Playground Preview Build
+        types:
+            - completed
+
+jobs:
+    publish:
+        permissions:
+            contents: write
+            pull-requests: write
+        uses: WordPress/action-wp-playground-pr-preview/.github/workflows/preview-publish.yml@1b15093d61b5e98cdfeb31466f34ade495762cd7 # v4.0.0
+        with:
+            blueprint-from-artifact: true

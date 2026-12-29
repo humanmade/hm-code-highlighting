@@ -1,0 +1,76 @@
+@use "sass:map";
+@use "schemes";
+
+// Reads a value from the first of these that is set: a property in the
+// theme's CSS (--hm-code-<scheme>-<key>), theme.json
+// settings.custom.code.<scheme>.<key> (printed by core as
+// --wp--custom--code--<scheme>--<key>), or the default.
+@function layered($scheme, $key, $default: null) {
+	$own: --hm-code-#{$scheme}-#{$key};
+	$core: --wp--custom--code--#{$scheme}--#{$key};
+
+	@if $default {
+		@return var(#{$own}, var(#{$core}, #{$default}));
+	}
+
+	@return var(#{$own}, var(#{$core}));
+}
+
+@mixin scheme-colors($scheme) {
+	$values: map.get(schemes.$schemes, $scheme);
+
+	--hm-code-background: #{layered($scheme, background, map.get($values, background))};
+	--hm-code-text: #{layered($scheme, text, map.get($values, text))};
+
+	@each $role in schemes.$roles {
+		--hm-code-#{$role}: #{layered($scheme, $role, map.get($values, $role))};
+	}
+}
+
+.hm-code-highlighting.hm-code-scheme-theme {
+	@each $role in schemes.$roles {
+		--hm-code-#{$role}: #{layered(theme, $role, var(--hm-code-auto-#{$role}))};
+	}
+}
+
+.hm-code-highlighting.hm-code-scheme-light {
+	@include scheme-colors(light);
+}
+
+.hm-code-highlighting.hm-code-scheme-dark {
+	@include scheme-colors(dark);
+}
+
+.hm-code-highlighting.hm-code-scheme-system {
+	@include scheme-colors(light);
+
+	@media (prefers-color-scheme: dark) {
+		@include scheme-colors(dark);
+	}
+}
+
+.hm-code-highlighting.hm-code-scheme-light:not(.has-background),
+.hm-code-highlighting.hm-code-scheme-dark:not(.has-background),
+.hm-code-highlighting.hm-code-scheme-system:not(.has-background) {
+	background-color: var(--hm-code-background);
+}
+
+.hm-code-highlighting.hm-code-scheme-light:not(.has-text-color),
+.hm-code-highlighting.hm-code-scheme-dark:not(.has-text-color),
+.hm-code-highlighting.hm-code-scheme-system:not(.has-text-color) {
+	color: var(--hm-code-text);
+}
+
+@each $role in schemes.$roles {
+	.hm-code-#{$role} {
+		color: var(--hm-code-#{$role});
+	}
+}
+
+.hm-code-addition {
+	background-color: color-mix(in srgb, var(--hm-code-addition) 15%, transparent);
+}
+
+.hm-code-deletion {
+	background-color: color-mix(in srgb, var(--hm-code-deletion) 15%, transparent);
+}
