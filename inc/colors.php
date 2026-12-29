@@ -144,9 +144,15 @@ function get_hue_distance( float $first, float $second ): float {
 /**
  * Converts a preset slug to the form used in CSS variable names.
  *
+ * Uses core's conversion when it is available so the names match the variables core prints.
+ *
  * @param string $slug The preset slug.
  */
 function get_css_slug( string $slug ): string {
+	if ( function_exists( '_wp_to_kebab_case' ) ) {
+		return _wp_to_kebab_case( $slug );
+	}
+
 	return trim( preg_replace( '/[^a-z0-9]+/', '-', strtolower( preg_replace( '/([a-z])(\d)/i', '$1-$2', $slug ) ) ), '-' );
 }
 
