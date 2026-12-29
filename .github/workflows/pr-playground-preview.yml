@@ -78,7 +78,7 @@ jobs:
                   printf 'json=%s\n' "$blueprint" >> "$GITHUB_OUTPUT"
 
             - name: Generate Playground blueprint and post preview button
-              uses: WordPress/action-wp-playground-pr-preview@v2
+              uses: WordPress/action-wp-playground-pr-preview@06d6a7e5e287101f5a496ef3361aa07967448813 # v2.0.1
               with:
                   mode: 'append-to-description'
                   blueprint: ${{ steps.blueprint.outputs.json }}
