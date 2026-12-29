@@ -1,0 +1,48 @@
+{
+	"roles": [
+		"comment",
+		"keyword",
+		"string",
+		"number",
+		"function",
+		"type",
+		"attribute",
+		"meta",
+		"addition",
+		"deletion"
+	],
+	"schemes": {
+		"light": {
+			"background": "#f7f7f9",
+			"text": "#1e2430",
+			"colors": {
+				"comment": "#5b6472",
+				"keyword": "#7a2fb8",
+				"string": "#17703a",
+				"number": "#b0440a",
+				"function": "#1a58b0",
+				"type": "#0a766f",
+				"attribute": "#85560a",
+				"meta": "#c0245a",
+				"addition": "#17703a",
+				"deletion": "#b01e28"
+			}
+		},
+		"dark": {
+			"background": "#1b1e28",
+			"text": "#dde1ea",
+			"colors": {
+				"comment": "#8d95a8",
+				"keyword": "#c4a1f5",
+				"string": "#8ccf7e",
+				"number": "#f2a65a",
+				"function": "#7fb4f5",
+				"type": "#5ccfc4",
+				"attribute": "#e0b36a",
+				"meta": "#f28ba8",
+				"addition": "#7fd48a",
+				"deletion": "#f48a8a"
+			}
+		}
+	}
+}

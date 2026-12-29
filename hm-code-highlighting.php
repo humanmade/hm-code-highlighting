@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HM Code Highlighting
  * Description: Syntax highlighting for the core Code block, with language auto-detection and colours that follow your theme.
- * Version: __VERSION__
+ * Version: 0.1.0
  * Requires at least: 6.9
  * Requires PHP: 8.1
  * Author: Human Made Limited
