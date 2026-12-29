@@ -1,0 +1,15 @@
+@use "schemes";
+
+@each $role in schemes.$roles {
+	::highlight(hm-code-#{$role}) {
+		color: var(--hm-code-#{$role});
+	}
+}
+
+::highlight(hm-code-addition) {
+	background-color: color-mix(in srgb, var(--hm-code-addition) 15%, transparent);
+}
+
+::highlight(hm-code-deletion) {
+	background-color: color-mix(in srgb, var(--hm-code-deletion) 15%, transparent);
+}

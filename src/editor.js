@@ -1,0 +1,3 @@
+/**
+ * Block editor entry point.
+ */
