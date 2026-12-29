@@ -181,10 +181,10 @@ function redrawInvalidBlocks( registry ) {
 }
 
 /**
- * Starts watching a document for DOM changes outside the code elements.
+ * Starts watching a document for DOM changes.
  *
- * Changes inside a code element are edits, which the block redraws for itself. Anything else, such
- * as moving a block or one of its ancestors, is followed by a check of every block's ranges.
+ * Any change is followed by a check of every block's ranges, batched to one check per frame. A
+ * block is only redrawn when its ranges are no longer valid.
  *
  * @param {Document} doc      The canvas document.
  * @param {Object}   registry The registry for the document.
@@ -194,16 +194,8 @@ function observe( doc, registry ) {
 		return;
 	}
 
-	registry.observer = new doc.defaultView.MutationObserver( ( records ) => {
+	registry.observer = new doc.defaultView.MutationObserver( () => {
 		if ( registry.frameId !== null ) {
-			return;
-		}
-		const codes = [ ...registry.blocks.values() ].map(
-			( { code } ) => code
-		);
-		const isEdit = ( { target } ) =>
-			codes.some( ( code ) => code.contains( target ) );
-		if ( records.every( isEdit ) ) {
 			return;
 		}
 		registry.frameId = window.requestAnimationFrame( () => {

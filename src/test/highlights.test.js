@@ -75,7 +75,23 @@ describe( 'editor highlights', () => {
 		expect( ranges.every( ( range ) => ! range.collapsed ) ).toBe( true );
 	} );
 
-	it( 'does not redraw for edits inside the code element', async () => {
+	it( 'redraws a block when its code children are replaced', async () => {
+		const { code } = addBlock();
+		const redraw = vi.fn( () =>
+			highlightBlock( document, 'a', code, 'php', true, redraw )
+		);
+		highlightBlock( document, 'a', code, 'php', true, redraw );
+
+		code.replaceChildren( document.createTextNode( SOURCE ) );
+		await nextFrame();
+		await nextFrame();
+
+		expect( redraw ).toHaveBeenCalledTimes( 1 );
+		const ranges = [ ...window.CSS.highlights.get( 'hm-code-keyword' ) ];
+		expect( ranges.every( ( range ) => ! range.collapsed ) ).toBe( true );
+	} );
+
+	it( 'does not redraw when an edit leaves the ranges valid', async () => {
 		const { code } = addBlock();
 		const redraw = vi.fn();
 		highlightBlock( document, 'a', code, 'php', true, redraw );
