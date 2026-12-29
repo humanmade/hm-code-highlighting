@@ -22,7 +22,8 @@ jobs:
             build-command: |
                 set -euo pipefail
                 npm ci
-                sed -i "s/__VERSION__/pr-${{ github.event.pull_request.number }}-$(git rev-parse --short HEAD)/g" hm-code-highlighting.php
+                sha='${{ github.event.pull_request.head.sha }}'
+                sed -i "s/__VERSION__/pr-${{ github.event.pull_request.number }}-${sha:0:7}/g" hm-code-highlighting.php
                 npm run build
                 npm run plugin-zip
                 jq '

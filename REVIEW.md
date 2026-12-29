@@ -15,7 +15,7 @@
 - Fixtures under tests/ stay export-ignored and outside package.json `files`.
 
 ## Paths that need a person
-- .github/workflows/ (release, PR preview push, branch deletion)
+- .github/workflows/ (release tags, PR preview publishing with a write token)
 - bin/, webpack.config.js (build output shape)
 
 ## Skip

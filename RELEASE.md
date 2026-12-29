@@ -4,7 +4,7 @@ This document describes the automated release process for the HM Code Highlighti
 
 ## Overview
 
-The plugin uses GitHub Actions for testing, pull request previews and releases. Nothing is built on a branch: previews and releases are both built by a workflow run.
+The plugin uses GitHub Actions for testing, pull request previews and releases.
 
 - **PR Preview**: every pull request gets a "Preview in Playground" button.
 - **Automated Testing**: Playwright tests run on every push using WordPress Playground.
@@ -14,7 +14,7 @@ The plugin uses GitHub Actions for testing, pull request previews and releases. 
 
 Previews use [action-wp-playground-pr-preview](https://github.com/WordPress/action-wp-playground-pr-preview) and two workflows.
 
-1. **PR Playground Preview Build** runs on each pull request with a read-only token. It replaces `__VERSION__` with `pr-<number>-<short SHA>`, builds the plugin, and makes `hm-code-highlighting.zip`. It also writes a blueprint from `blueprint.json`, with PHP 8.3, the latest WordPress and a step that installs the ZIP. Both are saved as a run artifact.
+1. **PR Playground Preview Build** runs on each pull request with a read-only token. It replaces `__VERSION__` with `pr-<number>-<short SHA of the PR head>`, builds the plugin, and makes `hm-code-highlighting.zip`. It also writes a blueprint from `blueprint.json`, with PHP 8.3, the latest WordPress and a step that installs the ZIP. Both are saved as a run artifact.
 2. **PR Playground Preview Publish** is triggered when the build run completes. It uploads the ZIP to the shared `ci-artifacts` pre-release and adds the Playground button to the pull request description. It keeps the ZIPs from the last two commits of each pull request and deletes older ones.
 
 The button opens Playground on a sample post with highlighted Code blocks.
