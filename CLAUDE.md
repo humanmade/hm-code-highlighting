@@ -11,7 +11,7 @@ HM Code Highlighting is a WordPress plugin that adds syntax highlighting to the 
 ## Commands
 
 ```bash
-npm install            # Also needed after changing src/schemes.json
+npm install
 npm run build          # Production build into build/
 npm run start          # Watch mode
 npm run lint:js        # JavaScript lint

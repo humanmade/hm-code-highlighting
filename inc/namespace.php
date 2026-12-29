@@ -71,7 +71,7 @@ function get_languages(): array {
  * @param mixed $language The value to check.
  */
 function is_supported_language( $language ): bool {
-	return is_string( $language ) && ( $language === 'auto' || in_array( $language, get_languages(), true ) );
+	return is_string( $language ) && $language !== '' && ( $language === 'auto' || in_array( $language, get_languages(), true ) );
 }
 
 /**
@@ -185,11 +185,9 @@ function render_code_block( string $content, array $block ): string {
  * Adds the theme colour variables to the stylesheet and enqueues it.
  */
 function enqueue_style(): void {
-	if ( wp_style_is( STYLE_HANDLE, 'enqueued' ) ) {
-		return;
+	if ( ! wp_styles()->get_data( STYLE_HANDLE, 'after' ) ) {
+		wp_add_inline_style( STYLE_HANDLE, Colors\get_inline_css() );
 	}
-
-	wp_add_inline_style( STYLE_HANDLE, Colors\get_inline_css() );
 	wp_enqueue_style( STYLE_HANDLE );
 }
 
@@ -221,6 +219,7 @@ function enqueue_editor_canvas_assets(): void {
 		return;
 	}
 
+	register_assets();
 	enqueue_style();
 	wp_enqueue_style( EDITOR_STYLE_HANDLE );
 }

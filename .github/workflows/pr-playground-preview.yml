@@ -75,7 +75,7 @@ jobs:
                     .preferredVersions = { php: "8.3", wp: "latest" }
                     | .steps += [ { step: "installPlugin", pluginZipFile: { resource: "url", url: $url } } ]
                   ' blueprint.json)
-                  echo "json=$blueprint" >> "$GITHUB_OUTPUT"
+                  printf 'json=%s\n' "$blueprint" >> "$GITHUB_OUTPUT"
 
             - name: Generate Playground blueprint and post preview button
               uses: WordPress/action-wp-playground-pr-preview@v2
