@@ -115,6 +115,7 @@ function register_assets(): void {
 
 	$editor = get_asset_data( 'editor' );
 	wp_register_script( EDITOR_SCRIPT_HANDLE, get_plugin_path( 'build/editor.js', true ), $editor['dependencies'], $editor['version'], true );
+	wp_set_script_translations( EDITOR_SCRIPT_HANDLE, 'hm-code-highlighting' );
 }
 
 /**
