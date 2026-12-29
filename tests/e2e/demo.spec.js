@@ -1,7 +1,12 @@
 /**
  * Slow, human-paced walkthrough for the README video. Skipped unless
  * HMCH_VIDEO is set; run it with `HMCH_VIDEO=1 npx playwright test demo`.
+ *
+ * The test writes `demo-start.json` next to the video. Its `seconds` value is
+ * where the walkthrough begins in the recording, after the editor has loaded,
+ * and `steps` lists when each step begins, in seconds from the start.
  */
+const fs = require( 'fs' );
 const { test, expect } = require( './utils/test' );
 const {
 	codeBlock,
@@ -11,16 +16,16 @@ const {
 
 const TYPED_PHP = [
 	'<?php',
-	'// Greet someone by name.',
-	'function greet( string $name ): string {',
-	"    return sprintf( 'Hello, %s!', $name );",
+	'// Greet someone.',
+	'function greet( $name ) {',
+	'    return "Hello, $name!";',
 	'}',
 	'',
-	'$names = [ "Ada", "Grace" ];',
-	'foreach ( $names as $name ) {',
-	'    echo greet( $name ) . PHP_EOL;',
-	'}',
+	"$names = [ 'Ada', 'Grace' ];",
+	'echo greet( $names[0] );',
 ].join( '\n' );
+
+const PHP_SOURCE = TYPED_PHP.replace( /    /g, '\t' );
 
 const JS_SOURCE = `const total = [ 1, 2, 3 ].reduce( ( sum, n ) => sum + n, 0 );
 
@@ -42,9 +47,40 @@ const DIFF_SOURCE = `--- a/greet.php
 
 const pause = ( page, ms = 1000 ) => page.waitForTimeout( ms );
 
+/**
+ * Scrolls the front end smoothly, so the movement shows in the video.
+ *
+ * @param {import('@playwright/test').Page} page     Page to scroll.
+ * @param {number}                          top      Scroll position to end at.
+ * @param {number}                          duration Time to take in milliseconds.
+ */
+function scrollSmoothly( page, top, duration = 600 ) {
+	return page.evaluate(
+		( [ to, ms ] ) =>
+			new Promise( ( resolve ) => {
+				const from = window.scrollY;
+				const began = performance.now();
+				const step = ( now ) => {
+					const t = Math.min( 1, ( now - began ) / ms );
+					const eased =
+						t < 0.5 ? 2 * t * t : 1 - Math.pow( -2 * t + 2, 2 ) / 2;
+					window.scrollTo( 0, from + ( to - from ) * eased );
+					if ( t < 1 ) {
+						window.requestAnimationFrame( step );
+					} else {
+						resolve();
+					}
+				};
+				window.requestAnimationFrame( step );
+			} ),
+		[ top, duration ]
+	);
+}
+
 test.use( {
 	viewport: { width: 1280, height: 800 },
 	video: { mode: 'on', size: { width: 1280, height: 800 } },
+	colorScheme: 'dark',
 } );
 
 test.describe( 'Demo walkthrough', () => {
@@ -57,15 +93,20 @@ test.describe( 'Demo walkthrough', () => {
 		createPost,
 		editor,
 		page,
-	} ) => {
+	}, testInfo ) => {
 		test.setTimeout( 120000 );
+		const loadStarted = Date.now();
 
-		const post = await createPost( {
-			title: 'Highlighting code in WordPress',
-			status: 'draft',
+		// The editor leaves unsaved changes behind, so leaving it asks to confirm.
+		page.on( 'dialog', ( dialog ) => dialog.accept() );
+
+		// Both posts exist before the walkthrough starts.
+		const showcase = await createPost( {
+			title: 'Highlighted code examples',
 			keepTitle: true,
 			content: [
-				'<!-- wp:paragraph -->\n<p></p>\n<!-- /wp:paragraph -->',
+				'<!-- wp:paragraph -->\n<p>Every block below is a core Code block with a language chosen.</p>\n<!-- /wp:paragraph -->',
+				codeBlock( PHP_SOURCE, { language: 'php' } ),
 				codeBlock( JS_SOURCE, { language: 'auto' } ),
 				codeBlock( CSS_SOURCE, {
 					language: 'css',
@@ -74,85 +115,133 @@ test.describe( 'Demo walkthrough', () => {
 				codeBlock( DIFF_SOURCE, { language: 'diff' } ),
 			].join( '\n\n' ),
 		} );
-		await openEditor( page, post.id, true );
-		await pause( page );
+		const draft = await createPost( {
+			title: 'Syntax highlighting',
+			keepTitle: true,
+			status: 'draft',
+			content: '',
+		} );
 
-		// Insert the variation from the inserter into the empty paragraph.
-		await editor.canvas
-			.locator( 'p[data-type="core/paragraph"]' )
-			.first()
-			.click();
-		await page
-			.getByRole( 'button', { name: 'Block Inserter', exact: true } )
-			.or( page.getByRole( 'button', { name: 'Toggle block inserter' } ) )
-			.first()
-			.click();
-		await page
-			.getByPlaceholder( /Search/ )
-			.first()
-			.fill( 'Highlighted code' );
-		await pause( page, 600 );
-		await page
+		await openEditor( page, draft.id, true );
+		await expect(
+			editor.canvas.locator( '.editor-post-title__input' )
+		).toHaveText( 'Syntax highlighting' );
+		await expect( page.getByRole( 'dialog' ) ).toHaveCount( 0 );
+		await pause( page, 500 );
+
+		const seconds = ( Date.now() - loadStarted ) / 1000;
+		const steps = {};
+		const mark = ( name ) => {
+			steps[ name ] = ( Date.now() - loadStarted ) / 1000 - seconds;
+		};
+		mark( 'start' );
+		await pause( page, 500 );
+		mark( 'inserter' );
+
+		// Insert the variation from the inserter.
+		const inserter = page.getByRole( 'button', {
+			name: /Block Inserter|Toggle block inserter/,
+			exact: false,
+		} );
+		await inserter.first().click();
+		const search = page.getByPlaceholder( /Search/ ).first();
+		await search.pressSequentially( 'Highlighted', { delay: 60 } );
+		const option = page
 			.getByRole( 'option', { name: 'Highlighted code' } )
-			.first()
-			.click();
-		await page
-			.getByRole( 'button', { name: 'Close block inserter' } )
-			.click();
-		const typed = editor.canvas
+			.first();
+		await option.hover();
+		await pause( page, 1500 );
+		await option.click();
+		if ( await search.isVisible() ) {
+			await page
+				.getByRole( 'button', { name: 'Close block inserter' } )
+				.click();
+		}
+
+		// Type the code once so the colours appear as it grows.
+		mark( 'typing' );
+		const code = editor.canvas
 			.locator( '[data-type="core/code"] code' )
 			.first();
-		await typed.click();
-		await expect( typed ).toBeFocused();
-		await pause( page, 600 );
+		await code.click();
+		await expect( code ).toBeFocused();
+		await pause( page, 300 );
+		await page.keyboard.type( TYPED_PHP, { delay: 35 } );
+		await pause( page, 500 );
 
-		// Type slowly so the colours appear as the code is written.
-		await page.keyboard.type( TYPED_PHP, { delay: 40 } );
-		await pause( page );
-
-		// Scroll back so the whole block is in view.
-		await editor.canvas
-			.locator( '.editor-post-title' )
-			.scrollIntoViewIfNeeded();
 		// Pick the language from the toolbar.
-		await page.mouse.move( 640, 300 );
-		await page.mouse.move( 680, 340 );
+		mark( 'language' );
+		await page.mouse.move( 600, 300 );
+		await page.mouse.move( 640, 340 );
 		await page.getByRole( 'button', { name: 'Code language' } ).click();
-		await pause( page, 800 );
-		await page
-			.getByRole( 'menuitemradio', { name: 'PHP', exact: true } )
-			.hover();
-		await pause( page, 600 );
-		await page
-			.getByRole( 'menuitemradio', { name: 'PHP', exact: true } )
-			.click();
-		await pause( page );
+		await pause( page, 1000 );
+		const php = page.getByRole( 'menuitemradio', {
+			name: 'PHP',
+			exact: true,
+		} );
+		await php.hover();
+		await pause( page, 300 );
+		await php.click();
+		await expect(
+			page.getByRole( 'button', { name: 'Code language' } )
+		).toHaveText( 'PHP' );
+		await pause( page, 500 );
 
 		// Cycle through the colour schemes in the sidebar.
-		await openBlockSidebar( page );
+		mark( 'schemes' );
 		const scheme = page.getByRole( 'combobox', { name: 'Colour scheme' } );
-		for ( const value of [ 'light', 'dark', 'system', 'theme' ] ) {
+		if ( ! ( await scheme.isVisible() ) ) {
+			await openBlockSidebar( page );
+		}
+		await expect( scheme ).toBeVisible();
+		await pause( page, 400 );
+		for ( const value of [ 'dark', 'light', 'system', 'theme' ] ) {
 			await scheme.selectOption( value );
-			await pause( page );
+			await pause( page, 1200 );
 		}
 
-		// Publish, then scroll over the result.
-		await editor.publishPost();
-		await pause( page, 500 );
-		await page.goto( post.link );
+		// Go to the front end, with the admin bar hidden.
+		mark( 'front end' );
+		await page.addInitScript( () => {
+			if ( window.location.pathname.startsWith( '/wp-admin' ) ) {
+				return;
+			}
+			const hide = () => {
+				const style = document.createElement( 'style' );
+				style.textContent =
+					'#wpadminbar{display:none!important}html{margin-top:0!important}';
+				document.documentElement.append( style );
+			};
+			if ( document.documentElement ) {
+				hide();
+			} else {
+				new window.MutationObserver( ( records, observer ) => {
+					observer.disconnect();
+					hide();
+				} ).observe( document, { childList: true } );
+			}
+		} );
+		await page.goto( showcase.link );
 		await expect( page.locator( '.hm-code-token' ).first() ).toBeAttached();
-		await pause( page );
-		const height = await page.evaluate(
-			() => document.documentElement.scrollHeight - window.innerHeight
-		);
-		const steps = 40;
-		for ( let i = 1; i <= steps; i++ ) {
-			await page.evaluate(
-				( y ) => window.scrollTo( 0, y ),
-				( height * i ) / steps
-			);
-			await page.waitForTimeout( 150 );
+		await pause( page, 300 );
+
+		// Scroll to each code block in turn.
+		const blocks = page.locator( 'pre.wp-block-code' );
+		const count = await blocks.count();
+		expect( count ).toBe( 4 );
+		for ( let i = 0; i < count; i++ ) {
+			const top = await blocks
+				.nth( i )
+				.evaluate(
+					( el ) => el.getBoundingClientRect().top + window.scrollY
+				);
+			await scrollSmoothly( page, Math.max( 0, top - 140 ) );
+			await pause( page, 1500 );
 		}
-		await pause( page );
+		mark( 'end' );
+		fs.writeFileSync(
+			testInfo.outputPath( 'demo-start.json' ),
+			JSON.stringify( { seconds, steps }, null, '\t' )
+		);
 	} );
 } );
