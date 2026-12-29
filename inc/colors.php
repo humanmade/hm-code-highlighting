@@ -241,12 +241,13 @@ function get_background( array $palette ): array {
  * Each role takes the unused palette colour closest in hue to the built-in colour, as long as the
  * colour is saturated, readable on the background and within 60 degrees of that hue.
  *
- * @param array $base       Built-in colours by role.
- * @param array $palette    Theme palette colours with `slug` and `color`.
- * @param array $background Background red, green and blue.
+ * @param array    $base       Built-in colours by role.
+ * @param array    $palette    Theme palette colours with `slug` and `color`.
+ * @param array    $background Background red, green and blue.
+ * @param string[] $skip       Roles to leave on their built-in colour.
  * @return array<string, string> CSS values by role.
  */
-function pick_colors( array $base, array $palette, array $background ): array {
+function pick_colors( array $base, array $palette, array $background, array $skip = [] ): array {
 	$candidates = [];
 	foreach ( $palette as $entry ) {
 		$rgb = parse_color( $entry['color'] );
@@ -260,7 +261,7 @@ function pick_colors( array $base, array $palette, array $background ): array {
 	}
 
 	$colors = $base;
-	foreach ( MATCHED_ROLES as $role ) {
+	foreach ( array_diff( MATCHED_ROLES, $skip ) as $role ) {
 		$base_rgb = isset( $base[ $role ] ) ? parse_color( $base[ $role ] ) : null;
 		if ( $base_rgb === null ) {
 			continue;
@@ -286,6 +287,20 @@ function pick_colors( array $base, array $palette, array $background ): array {
 }
 
 /**
+ * Gets the roles that theme.json sets under `settings.custom.code.theme`.
+ *
+ * @return string[] Role names.
+ */
+function get_overridden_roles(): array {
+	$settings = wp_get_global_settings( [ 'custom', 'code', 'theme' ] );
+	if ( ! is_array( $settings ) ) {
+		return [];
+	}
+
+	return array_keys( array_filter( $settings, fn ( $value ): bool => is_string( $value ) && $value !== '' ) );
+}
+
+/**
  * Gets the colours to use for each role when a block follows the theme.
  *
  * @return array<string, string> CSS values by role.
@@ -300,7 +315,7 @@ function get_theme_colors(): array {
 		$scheme = get_luminance( $background ) < DARK_LUMINANCE ? 'dark' : 'light';
 		$base = $data['schemes'][ $scheme ]['colors'] ?? [];
 
-		$colors = $base ? pick_colors( $base, $palettes['theme'] ?? [], $background ) : [];
+		$colors = $base ? pick_colors( $base, $palettes['theme'] ?? [], $background, get_overridden_roles() ) : [];
 
 		/**
 		 * Filters the colours used by blocks that follow the theme.
