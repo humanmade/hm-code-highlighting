@@ -226,6 +226,65 @@ test.describe( 'Editor', () => {
 		expect( after.texts.every( ( text ) => text.length > 0 ) ).toBe( true );
 	} );
 
+	test( 'keeps every highlight when a Group containing a Code block is moved', async ( {
+		createPost,
+		editor,
+		page,
+	} ) => {
+		await openNewPost(
+			{ createPost, page },
+			[
+				'<!-- wp:group -->',
+				'<div class="wp-block-group">',
+				codeBlock( PHP_SOURCE, { language: 'php' } ),
+				'</div>',
+				'<!-- /wp:group -->',
+				'<!-- wp:paragraph -->\n<p>After the group</p>\n<!-- /wp:paragraph -->',
+			].join( '\n' ),
+			'publish',
+			'Editor move group'
+		);
+
+		await expect
+			.poll(
+				async () =>
+					( await highlightRanges( editor, 'keyword' ) ).perBlock
+			)
+			.toEqual( [
+				expect.arrayContaining( [ 'function', 'return', 'echo' ] ),
+			] );
+		const before = await highlightRanges( editor, 'keyword' );
+
+		await editor.canvas.getByText( 'After the group' ).click();
+		await page.mouse.move( 600, 300 );
+		await page.mouse.move( 640, 340 );
+		await page.getByRole( 'button', { name: 'Move up' } ).click();
+
+		await expect(
+			editor.canvas.locator( '[data-type="core/paragraph"]' )
+		).toHaveCount( 1 );
+		await expect
+			.poll( async () =>
+				editor.canvas
+					.locator( '[data-type="core/group"]' )
+					.evaluate(
+						( group ) =>
+							group.previousElementSibling?.dataset.type ===
+							'core/paragraph'
+					)
+			)
+			.toBe( true );
+		await expect
+			.poll(
+				async () =>
+					( await highlightRanges( editor, 'keyword' ) ).collapsed
+			)
+			.toBe( 0 );
+		const after = await highlightRanges( editor, 'keyword' );
+		expect( after.perBlock ).toEqual( before.perBlock );
+		expect( after.texts ).toEqual( before.texts );
+	} );
+
 	test( 'falls back to a rendered preview when the Highlight API is missing', async ( {
 		createPost,
 		editor,

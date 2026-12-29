@@ -127,56 +127,170 @@ function buildRanges( doc, segments, tokens ) {
 }
 
 /**
- * Gets the highlight objects and block ranges kept for a document.
+ * Gets the highlight objects and block entries kept for a document.
  *
  * @param {Document} doc The canvas document.
- * @return {{highlights: Map<string, Highlight>, blocks: Map<string, Array>}} The registry.
+ * @return {{highlights: Map<string, Highlight>, blocks: Map<string, Object>, observer: ?MutationObserver, frameId: ?number}} The registry.
  */
 function getRegistry( doc ) {
 	let registry = registries.get( doc );
 	if ( ! registry ) {
-		registry = { highlights: new Map(), blocks: new Map() };
+		registry = {
+			highlights: new Map(),
+			blocks: new Map(),
+			observer: null,
+			frameId: null,
+		};
 		registries.set( doc, registry );
 	}
 	return registry;
 }
 
 /**
- * Removes the ranges that a block added to a document.
+ * Checks that a block's ranges still cover its code element.
+ *
+ * A range collapses or moves outside the code element when React moves the code element or one
+ * of its ancestors.
+ *
+ * @param {{code: Element, ranges: Array<{range: Range}>}} entry A block entry from the registry.
+ * @return {boolean} Whether every range is intact.
+ */
+export function hasValidRanges( { code, ranges } ) {
+	return (
+		code.isConnected &&
+		ranges.every(
+			( { range } ) =>
+				! range.collapsed &&
+				code.contains( range.startContainer ) &&
+				code.contains( range.endContainer )
+		)
+	);
+}
+
+/**
+ * Redraws the blocks whose ranges are no longer valid.
+ *
+ * @param {Object} registry The registry for a document.
+ */
+function redrawInvalidBlocks( registry ) {
+	[ ...registry.blocks.values() ]
+		.filter( ( entry ) => ! hasValidRanges( entry ) )
+		.forEach( ( { redraw } ) => redraw?.() );
+}
+
+/**
+ * Starts watching a document for DOM changes outside the code elements.
+ *
+ * Changes inside a code element are edits, which the block redraws for itself. Anything else, such
+ * as moving a block or one of its ancestors, is followed by a check of every block's ranges.
+ *
+ * @param {Document} doc      The canvas document.
+ * @param {Object}   registry The registry for the document.
+ */
+function observe( doc, registry ) {
+	if ( registry.observer ) {
+		return;
+	}
+
+	registry.observer = new doc.defaultView.MutationObserver( ( records ) => {
+		if ( registry.frameId !== null ) {
+			return;
+		}
+		const codes = [ ...registry.blocks.values() ].map(
+			( { code } ) => code
+		);
+		const isEdit = ( { target } ) =>
+			codes.some( ( code ) => code.contains( target ) );
+		if ( records.every( isEdit ) ) {
+			return;
+		}
+		registry.frameId = window.requestAnimationFrame( () => {
+			registry.frameId = null;
+			redrawInvalidBlocks( registry );
+		} );
+	} );
+	registry.observer.observe( doc.body, { childList: true, subtree: true } );
+}
+
+/**
+ * Stops watching a document.
+ *
+ * @param {Object} registry The registry for the document.
+ */
+function unobserve( registry ) {
+	registry.observer?.disconnect();
+	registry.observer = null;
+	if ( registry.frameId !== null ) {
+		window.cancelAnimationFrame( registry.frameId );
+		registry.frameId = null;
+	}
+}
+
+/**
+ * Removes the ranges that a block added to a document, keeping its entry.
+ *
+ * @param {Object} registry The registry for the document.
+ * @param {string} clientId The block's client ID.
+ */
+function removeRanges( registry, clientId ) {
+	registry.blocks.get( clientId )?.ranges.forEach( ( { role, range } ) => {
+		registry.highlights.get( role )?.delete( range );
+	} );
+}
+
+/**
+ * Removes the ranges that a block added to a document, and stops watching the document when no
+ * block is left in it.
  *
  * @param {Document} doc      The canvas document.
  * @param {string}   clientId The block's client ID.
  */
 export function clearBlockHighlights( doc, clientId ) {
 	const registry = registries.get( doc );
-	registry?.blocks.get( clientId )?.forEach( ( { role, range } ) => {
-		registry.highlights.get( role )?.delete( range );
-	} );
-	registry?.blocks.delete( clientId );
+	if ( ! registry ) {
+		return;
+	}
+	removeRanges( registry, clientId );
+	registry.blocks.delete( clientId );
+	if ( ! registry.blocks.size ) {
+		unobserve( registry );
+	}
 }
 
 /**
  * Colours a code element.
  *
- * @param {Document} doc      The canvas document.
- * @param {string}   clientId The block's client ID.
- * @param {Element}  code     The live code element.
- * @param {string}   language A language name or `auto`.
- * @param {boolean}  draw     Whether to add the ranges, or only detect the language.
+ * @param {Document}      doc      The canvas document.
+ * @param {string}        clientId The block's client ID.
+ * @param {Element}       code     The live code element.
+ * @param {string}        language A language name or `auto`.
+ * @param {boolean}       draw     Whether to add the ranges, or only detect the language.
+ * @param {?(() => void)} redraw   Called to draw the block again when its ranges stop being valid.
  * @return {string} The language that was used.
  */
-export function highlightBlock( doc, clientId, code, language, draw = true ) {
-	clearBlockHighlights( doc, clientId );
+export function highlightBlock(
+	doc,
+	clientId,
+	code,
+	language,
+	draw = true,
+	redraw = null
+) {
+	const registry = getRegistry( doc );
+	removeRanges( registry, clientId );
+	registry.blocks.delete( clientId );
 
 	const segments = getSegments( code );
 	const text = segments.map( ( segment ) => segment.text ).join( '' );
 	const result = getTokens( text, language );
 
 	if ( ! draw ) {
+		if ( ! registry.blocks.size ) {
+			unobserve( registry );
+		}
 		return result.language;
 	}
 
-	const registry = getRegistry( doc );
 	const ranges = buildRanges( doc, segments, result.tokens );
 	ranges.forEach( ( { role, range } ) => {
 		let highlight = registry.highlights.get( role );
@@ -190,7 +304,10 @@ export function highlightBlock( doc, clientId, code, language, draw = true ) {
 		}
 		highlight.add( range );
 	} );
-	registry.blocks.set( clientId, ranges );
+	registry.blocks.set( clientId, { code, ranges, redraw } );
+	if ( redraw ) {
+		observe( doc, registry );
+	}
 
 	return result.language;
 }

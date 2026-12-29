@@ -1,7 +1,6 @@
 /**
  * Keeps a block's live highlights up to date.
  */
-import { useSelect } from '@wordpress/data';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import {
 	clearBlockHighlights,
@@ -23,19 +22,7 @@ export function useCodeHighlights( { clientId, content, language } ) {
 	const [ detected, setDetected ] = useState( '' );
 	const [ reloads, setReloads ] = useState( 0 );
 	const drawnIn = useRef( null );
-
-	// Reordering moves DOM nodes, which collapses their ranges. Any block in the
-	// parent can be the one that moves, so every sibling redraws when the order changes.
-	const siblingOrder = useSelect(
-		( select ) => {
-			const { getBlockOrder, getBlockRootClientId } =
-				select( 'core/block-editor' );
-			return getBlockOrder( getBlockRootClientId( clientId ) ).join(
-				','
-			);
-		},
-		[ clientId ]
-	);
+	const scheduled = useRef( false );
 
 	useEffect( () => {
 		const frame = document.querySelector( 'iframe[name="editor-canvas"]' );
@@ -45,7 +32,7 @@ export function useCodeHighlights( { clientId, content, language } ) {
 	}, [] );
 
 	useEffect( () => {
-		const frameId = window.requestAnimationFrame( () => {
+		const draw = () => {
 			const doc = getCanvasDocument();
 			const code = doc.querySelector(
 				`[data-block="${ clientId }"] code`
@@ -59,15 +46,36 @@ export function useCodeHighlights( { clientId, content, language } ) {
 				return;
 			}
 
-			const draw = supportsHighlights( doc );
+			const supported = supportsHighlights( doc );
 			setDetected(
-				highlightBlock( doc, clientId, code, language, draw )
+				highlightBlock(
+					doc,
+					clientId,
+					code,
+					language,
+					supported,
+					redraw
+				)
 			);
-			drawnIn.current = draw ? doc : null;
+			drawnIn.current = supported ? doc : null;
+		};
+		const redraw = () => {
+			if ( ! scheduled.current ) {
+				draw();
+			}
+		};
+
+		scheduled.current = true;
+		const frameId = window.requestAnimationFrame( () => {
+			scheduled.current = false;
+			draw();
 		} );
 
-		return () => window.cancelAnimationFrame( frameId );
-	}, [ clientId, content, language, reloads, siblingOrder ] );
+		return () => {
+			window.cancelAnimationFrame( frameId );
+			scheduled.current = false;
+		};
+	}, [ clientId, content, language, reloads ] );
 
 	useEffect( () => {
 		return () => {
