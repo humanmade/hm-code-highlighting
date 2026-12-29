@@ -25,4 +25,5 @@
 - Cap 3. Wording-only comments are not nits.
 
 ## Learned
+- 2026-12-29 inc/colors.php measurement must fail closed: a gradient with any unparsed stop (hsl/oklch, named, transparent, translucent, custom var, var() fallback) counts as unmeasured, not measured by its parseable subset. README promises contrast against every stop.
 - 2026-12-29 Live Range boundaries inside any moved DOM node collapse (DOM spec), so editor highlight redraws must cover moves of the block and every ancestor (src/editor/use-code-highlights.js), not just sibling order. Recurred rounds 2 and 3.
