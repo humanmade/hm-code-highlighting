@@ -44,7 +44,7 @@ Apache, Bash, C, C++, C#, CSS, Diff, Dockerfile, Go, GraphQL, HTTP, INI / TOML, 
 
 Each colour scheme has a set of colours. The scheme names are `theme`, `light` and `dark`. **Match system** uses the `light` colours, and the `dark` colours when the visitor prefers a dark colour scheme.
 
-Each scheme has these keys: `background`, `text`, `comment`, `keyword`, `string`, `number`, `function`, `type`, `attribute`, `meta`, `addition` and `deletion`.
+Each scheme has these colour keys: `comment`, `keyword`, `string`, `number`, `function`, `type`, `attribute`, `meta`, `addition` and `deletion`. The `light` and `dark` schemes also have `background` and `text`.
 
 Every colour is read from the first of these that is set:
 
@@ -52,7 +52,22 @@ Every colour is read from the first of these that is set:
 2. The theme.json setting `settings.custom.code.<scheme>.<key>`. Core prints it as `--wp--custom--code--<scheme>--<key>`.
 3. The plugin default. For `light` and `dark` this is a built-in colour. For `theme` it is a colour picked from your theme palette, or the built-in colour when nothing in the palette fits.
 
-The `theme` scheme leaves the Code block background and text colour to your theme. It only sets them when you set `background` or `text`.
+The `theme` scheme has no `background` or `text` key. It takes the background and text colour from your theme's normal Code block styles, and the plugin picks token colours that are readable on that background. Set them in theme.json with `styles.blocks.core/code.color`, or in your theme's CSS for `.wp-block-code`.
+
+```json
+{
+	"styles": {
+		"blocks": {
+			"core/code": {
+				"color": {
+					"background": "var(--wp--preset--color--contrast)",
+					"text": "var(--wp--preset--color--base)"
+				}
+			}
+		}
+	}
+}
+```
 
 ### theme.json
 

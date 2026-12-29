@@ -54,10 +54,10 @@ npm run test:e2e           # Playwright tests in tests/e2e/
 
 The `pre` gets `hm-code-highlighting hm-code-scheme-<scheme>`, and the scheme class defines `--hm-code-<role>` variables that the token classes use.
 
-- `theme`: each role uses the first value that is set. That is `--hm-code-theme-<role>` in the theme's CSS, then theme.json `settings.custom.code.theme.<role>` (core prints `--wp--custom--code--theme--<role>`), then the computed `--hm-code-auto-<role>`. Background and text are unset by default so the theme's Code block styles apply. When `background` or `text` is set the scheme paints a `background-image` over the theme's background colour and sets `color` on the `code` element. When it isn't set those declarations are invalid at computed-value time and fall back to `none` and the inherited colour. `revert-layer` can't do this because the theme's styles are unlayered.
+- `theme`: each role uses the first value that is set. That is `--hm-code-theme-<role>` in the theme's CSS, then theme.json `settings.custom.code.theme.<role>` (core prints `--wp--custom--code--theme--<role>`), then the computed `--hm-code-auto-<role>`. It has no `background` or `text` key and sets neither on the block. The background and text colour come from the theme's normal Code block styles (theme.json `styles.blocks.core/code.color`, or theme CSS), which is also what `inc/colors.php` measures contrast against.
 - `light`, `dark`, `system`: the built-in palettes, which also set the background and text colour unless the block has its own colours. Each of their values, including `background` and `text`, reads `--hm-code-<scheme>-<key>`, then theme.json `settings.custom.code.<scheme>.<key>`, then the built-in value. `system` uses the light values, and the dark values under `prefers-color-scheme: dark`.
 
-`src/style.scss` builds all of this from the generated map in `src/_schemes.scss`. The keys are every role plus `background` and `text`. `src/test/style.test.js` compiles it and checks the shape.
+`src/style.scss` builds all of this from the generated map in `src/_schemes.scss`. The keys are every role, plus `background` and `text` for `light` and `dark`. `src/test/style.test.js` compiles it and checks the shape.
 
 Filters: `hm_code_highlighting_default_scheme` (the site default, `theme` unless changed) and `hm_code_highlighting_theme_colors` (the computed role colours).
 

@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: HM Code Highlighting test overrides
- * Description: Test fixture. Adds a theme.json colour override to requests that ask for it.
+ * Description: Test fixture. Adds theme.json colour settings and Code block styles to requests that ask for them.
  */
 
 add_filter(
@@ -20,8 +20,14 @@ add_filter(
 							'dark' => [
 								'function' => 'var(--wp--preset--color--accent-2)',
 							],
-							'theme' => [
-								'background' => '#102030',
+						],
+					],
+				],
+				'styles' => [
+					'blocks' => [
+						'core/code' => [
+							'color' => [
+								'gradient' => 'linear-gradient(135deg, #102030 0%, #304050 100%)',
 								'text' => '#fafafa',
 							],
 						],

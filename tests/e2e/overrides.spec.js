@@ -103,44 +103,40 @@ test.describe( 'Colour overrides', () => {
 		expect( await functionColour( page ) ).toBe( 'rgb(1, 2, 3)' );
 	} );
 
-	test( 'leaves the theme Code block colours alone in the theme scheme', async ( {
-		page,
-	} ) => {
-		await page.goto( themePost.link );
-
-		const [ plain, themed ] = await page
-			.locator( 'pre.wp-block-code' )
-			.evaluateAll( ( blocks ) =>
-				blocks.map( ( block ) => {
-					const style = window.getComputedStyle( block );
-					return {
-						background: style.backgroundColor,
-						image: style.backgroundImage,
-						text: window.getComputedStyle(
-							block.querySelector( 'code' )
-						).color,
-					};
-				} )
+	for ( const [ label, withStyles ] of [
+		[ 'plain theme', false ],
+		[ 'theme.json Code block gradient and text colour', true ],
+	] ) {
+		test( `leaves the Code block background and text colour alone in the theme scheme with ${ label }`, async ( {
+			page,
+		} ) => {
+			await page.goto(
+				withStyles ? withThemeJson( themePost.link ) : themePost.link
 			);
 
-		expect( themed ).toEqual( plain );
-		expect( themed.image ).toBe( 'none' );
-	} );
+			const [ plain, themed ] = await page
+				.locator( 'pre.wp-block-code' )
+				.evaluateAll( ( blocks ) =>
+					blocks.map( ( block ) => {
+						const style = window.getComputedStyle( block );
+						return {
+							background: style.backgroundColor,
+							image: style.backgroundImage,
+							text: window.getComputedStyle(
+								block.querySelector( 'code' )
+							).color,
+						};
+					} )
+				);
 
-	test( 'sets the theme scheme background and text from theme.json', async ( {
-		page,
-	} ) => {
-		await page.goto( withThemeJson( themePost.link ) );
-
-		const themed = await page
-			.locator( 'pre.wp-block-code.hm-code-scheme-theme' )
-			.evaluate( ( block ) => ( {
-				image: window.getComputedStyle( block ).backgroundImage,
-				text: window.getComputedStyle( block.querySelector( 'code' ) )
-					.color,
-			} ) );
-
-		expect( themed.image ).toContain( 'rgb(16, 32, 48)' );
-		expect( themed.text ).toBe( 'rgb(250, 250, 250)' );
-	} );
+			expect( themed ).toEqual( plain );
+			if ( withStyles ) {
+				expect( themed.image ).toContain( 'linear-gradient' );
+				expect( themed.image ).toContain( 'rgb(16, 32, 48)' );
+				expect( themed.text ).toBe( 'rgb(250, 250, 250)' );
+			} else {
+				expect( themed.image ).toBe( 'none' );
+			}
+		} );
+	}
 } );

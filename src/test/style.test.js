@@ -58,14 +58,11 @@ describe( 'style.scss', () => {
 		} );
 	} );
 
-	it( 'only sets a theme background and text colour when one is provided', () => {
-		expect( css ).toContain(
-			'--hm-code-theme-fill: var(--hm-code-theme-background, var(--wp--custom--code--theme--background));'
-		);
-		expect( css ).toContain(
-			'color: var(--hm-code-theme-text, var(--wp--custom--code--theme--text));'
-		);
-		expect( css ).not.toMatch( /scheme-theme[^{]*\{[^}]*background-color/ );
+	it( 'leaves the Code block background and text colour to the theme in the theme scheme', () => {
+		expect( css ).not.toMatch( /scheme-theme[^{]*\{[^}]*background/ );
+		expect( css ).not.toMatch( /scheme-theme[^{]*\{[^}]*[^-]color:/ );
+		expect( css ).not.toContain( '--hm-code-theme-background' );
+		expect( css ).not.toContain( '--hm-code-theme-text' );
 	} );
 
 	it( 'uses the dark values for the system scheme under the media query', () => {

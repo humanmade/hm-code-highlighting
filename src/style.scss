@@ -33,24 +33,6 @@
 	}
 }
 
-// The theme scheme leaves the Code block background and text colour to the
-// theme unless a background or text value is set. An unset value makes these
-// declarations invalid at computed-value time. That resolves to `none` for the
-// background image and to the inherited colour for the code element, so the
-// theme's own styles show through. The background is drawn as an image over the
-// theme's background colour, so use opaque colours for it.
-.hm-code-highlighting.hm-code-scheme-theme:not(.has-background) {
-	$fill: var(--hm-code-theme-fill);
-
-	--hm-code-theme-fill: #{layered(theme, background)};
-
-	background-image: linear-gradient(#{$fill}, #{$fill});
-}
-
-.hm-code-highlighting.hm-code-scheme-theme:not(.has-text-color) > code {
-	color: layered(theme, text);
-}
-
 .hm-code-highlighting.hm-code-scheme-light {
 	@include scheme-colors(light);
 }
