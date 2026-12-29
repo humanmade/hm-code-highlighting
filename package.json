@@ -16,6 +16,7 @@
 		"plugin-zip": "wp-scripts plugin-zip",
 		"playground:start": "npx @wp-playground/cli server --blueprint=blueprint.json --wp=latest --php=8.3 --port=9400 --auto-mount --mount=./tests/e2e/fixtures/mu-plugins:/wordpress/wp-content/mu-plugins",
 		"test:unit": "wp-scripts test-unit-js",
+		"test:php": "php tests/php/colors-test.php",
 		"test:e2e": "wp-scripts test-playwright",
 		"test:e2e:debug": "wp-scripts test-playwright --debug",
 		"test:e2e:watch": "wp-scripts test-playwright --watch"

@@ -48,3 +48,6 @@ jobs:
 
             - name: Lint PHP
               run: composer lint
+
+            - name: Run PHP tests
+              run: php tests/php/colors-test.php
