@@ -104,7 +104,8 @@ export function getTokens( text, language ) {
 	}
 
 	const template = document.createElement( 'template' );
-	template.innerHTML = result.value;
+	// A reference survives parsing, whereas a raw carriage return is normalised to a line feed.
+	template.innerHTML = result.value.replace( /\r/g, '&#13;' );
 
 	const walker = document.createTreeWalker(
 		template.content,

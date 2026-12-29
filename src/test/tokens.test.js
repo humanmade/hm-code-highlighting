@@ -81,6 +81,22 @@ describe( 'getTokens', () => {
 		);
 	} );
 
+	it( 'keeps offsets aligned with Windows line endings', () => {
+		const text =
+			"// one\r\nconst a = 'x';\r\n// two\r\nconst b = 42;\r\n";
+		const { tokens } = getTokens( text, 'javascript' );
+		const found = slices( text, tokens );
+
+		expect( found ).toEqual(
+			expect.arrayContaining( [
+				[ 'comment', '// one' ],
+				[ 'string', "'x'" ],
+				[ 'comment', '// two' ],
+				[ 'number', '42' ],
+			] )
+		);
+	} );
+
 	it( 'detects the language when asked to', () => {
 		const text =
 			'<?php\nfunction greet( $name ) {\n\treturn "Hi " . $name;\n}\n';
