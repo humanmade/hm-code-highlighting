@@ -1,0 +1,43 @@
+{
+	"name": "hm-code-highlighting",
+	"private": true,
+	"description": "Syntax highlighting for the core Code block, with language auto-detection and colours that follow your theme.",
+	"scripts": {
+		"prebuild": "node bin/generate-scss.js",
+		"build": "wp-scripts build",
+		"prestart": "node bin/generate-scss.js",
+		"start": "wp-scripts start",
+		"format": "wp-scripts format",
+		"lint:css:fix": "wp-scripts lint-style --fix",
+		"lint:js:fix": "wp-scripts lint-js --fix",
+		"lint:css": "wp-scripts lint-style",
+		"lint:js": "wp-scripts lint-js",
+		"lint:php": "composer lint",
+		"plugin-zip": "wp-scripts plugin-zip",
+		"playground:start": "npx @wp-playground/cli server --blueprint=blueprint.json --wp=latest --php=8.3 --port=9400 --auto-mount",
+		"test:unit": "wp-scripts test-unit-js",
+		"test:e2e": "wp-scripts test-playwright",
+		"test:e2e:debug": "wp-scripts test-playwright --debug",
+		"test:e2e:watch": "wp-scripts test-playwright --watch"
+	},
+	"files": [
+		"hm-code-highlighting.php",
+		"inc",
+		"build",
+		"README.md"
+	],
+	"author": "Human Made Limited",
+	"license": "GPL-2.0-or-later",
+	"dependencies": {
+		"highlight.js": "11.13.0"
+	},
+	"devDependencies": {
+		"@playwright/test": "^1.66.1",
+		"@wordpress/e2e-test-utils-playwright": "^3.5.1",
+		"@wordpress/scripts": "^38.0.1",
+		"copy-webpack-plugin": "^10.2.4",
+		"jsdom": "^31.3.0",
+		"vite": "^8.4.6",
+		"vitest": "^5.1.2"
+	}
+}

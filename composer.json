@@ -1,0 +1,28 @@
+{
+	"name": "humanmade/hm-code-highlighting",
+	"description": "Syntax highlighting for the core Code block, with language auto-detection and colours that follow your theme.",
+	"type": "wordpress-plugin",
+	"license": "GPL-2.0-or-later",
+	"authors": [
+		{
+			"name": "Human Made Limited",
+			"email": "hello@humanmade.com"
+		}
+	],
+	"require": {
+		"php": ">=8.1",
+		"composer/installers": "^1 || ^2"
+	},
+	"require-dev": {
+		"humanmade/coding-standards": "^2.5"
+	},
+	"scripts": {
+		"lint": "phpcs"
+	},
+	"config": {
+		"allow-plugins": {
+			"composer/installers": true,
+			"dealerdirect/phpcodesniffer-composer-installer": true
+		}
+	}
+}
